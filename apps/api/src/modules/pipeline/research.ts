@@ -75,7 +75,7 @@ export async function applyResearchResult(
   outcome: ResearchOutcome,
 ): Promise<void> {
   const websiteAttempted = Boolean(ctx.config.WEBSITE_FETCH_ENABLED && normaliseWebsiteUrl(lead.website, lead.email));
-  const assessment = assessResearch(outcome.persona, { websiteAttempted, websiteFetched: website !== null });
+  const assessment = assessResearch(outcome.persona, { websiteAttempted, websiteFetched: website !== null, website });
   await ctx.db
     .update(leads)
     .set({

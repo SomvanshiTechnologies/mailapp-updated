@@ -2,6 +2,7 @@ import path from "node:path";
 import os from "node:os";
 import { promises as fs } from "node:fs";
 import pino from "pino";
+import { DEFAULT_SETTINGS } from "@mailapp/shared";
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from "fastify";
 import { loadConfig, setConfigForTests, type AppConfig } from "../../src/config.js";
 import { createDb, type DbHandle } from "../../src/db/client.js";
@@ -97,6 +98,13 @@ export async function createTestContext(overrides: Partial<Record<string, string
           settings, users, ses_snapshots, daily_send_counters, imap_cursors, provider_credentials
         restart identity cascade`);
       settings.invalidate();
+      // The product default is Mon-Fri 08:00-18:00 UTC, which made every send test depend on when it
+      // ran (19 tests failed at night and at weekends). Start each test with an always-open window;
+      // sending-rules tests narrow it themselves.
+      await settings.update(
+        { ...DEFAULT_SETTINGS, hardRules: { ...DEFAULT_SETTINGS.hardRules, sendDays: [0, 1, 2, 3, 4, 5, 6], sendWindowStartHour: 0, sendWindowEndHour: 24, timezone: "UTC" } },
+        null,
+      );
       queue.published.length = 0;
       queue.failures.length = 0;
       ses.sent.length = 0;

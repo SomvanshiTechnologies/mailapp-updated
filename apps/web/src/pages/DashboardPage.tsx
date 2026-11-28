@@ -123,6 +123,15 @@ export function DashboardPage() {
       to: "/review",
     },
     {
+      key: "onHold",
+      icon: ACTION_ICONS.onHold,
+      tone: "warning",
+      title: "Leads on hold",
+      detail: "Need more research or a decision: re-research, or qualify or disqualify by hand",
+      count: counts.onHold,
+      to: "/campaigns",
+    },
+    {
       key: "failedLeads",
       icon: ACTION_ICONS.failedLeads,
       tone: "critical",
@@ -245,7 +254,9 @@ export function DashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
-        <CampaignOverview campaigns={live} />
+        <div className="xl:col-span-2">
+          <CampaignOverview campaigns={live} />
+        </div>
         <HealthCard system={system.data} ses={ses.data} />
       </div>
 

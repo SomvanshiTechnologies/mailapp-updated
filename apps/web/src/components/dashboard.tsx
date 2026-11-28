@@ -11,6 +11,7 @@ import {
   ListTodo,
   Mail,
   MailX,
+  PauseCircle,
   Reply,
   ShieldAlert,
   Sparkles,
@@ -147,11 +148,11 @@ export function PipelineCard({ counts }: { counts: CampaignCounts }) {
           }
         />
       ) : (
-        <ol className="grid grid-cols-2 gap-y-5 sm:grid-cols-4 lg:grid-cols-7 lg:gap-y-0">
+        <ol className="grid grid-cols-2 gap-y-5 sm:grid-cols-3 lg:grid-cols-5 lg:gap-y-6">
           {stages.map((s, i) => {
             const share = total ? Math.min(100, (s.value / total) * 100) : 0;
             return (
-              <li key={s.key} className={"relative min-w-0 pr-4 " + (i > 0 ? "lg:border-l lg:border-gray-100 lg:pl-4" : "")}>
+              <li key={s.key} className={"relative min-w-0 pr-4 " + (i % 5 !== 0 ? "lg:border-l lg:border-gray-100 lg:pl-4" : "")}>
                 <div className="flex items-center gap-1.5 text-xs font-medium text-gray-500">
                   <span className="truncate">{s.label}</span>
                   {s.attention && <StatusDot tone="warning" />}
@@ -230,7 +231,7 @@ export function ActionCenter({ items, loading }: { items: ActionItem[]; loading?
   );
 }
 
-export const ACTION_ICONS = { review: ClipboardCheck, validation: ShieldAlert, failedLeads: AlertTriangle, failedSends: MailX, replies: Reply };
+export const ACTION_ICONS = { review: ClipboardCheck, validation: ShieldAlert, failedLeads: AlertTriangle, failedSends: MailX, replies: Reply, onHold: PauseCircle };
 
 /* ------------------------------------------------------------------ campaign overview */
 

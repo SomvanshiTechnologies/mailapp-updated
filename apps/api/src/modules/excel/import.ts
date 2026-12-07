@@ -238,11 +238,23 @@ export function buildServiceImport(sheet: ParsedSheet): {
   return { rows, errors, missingRequired };
 }
 
-/** Split "a; b, c" style cells into a list. */
+/**
+ * Split "a; b | c" style cells into a list. Commas are not separators here: value propositions and proof points are
+ * sentences that legitimately contain them.
+ */
 export function splitList(v: string | undefined): string[] {
   if (!v) return [];
   return v
     .split(/[;\n|]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/** Tags are short words, so a comma separates them too ("ai, agents" is two tags, not one). */
+export function splitTags(v: string | undefined): string[] {
+  if (!v) return [];
+  return v
+    .split(/[;,\n|]+/)
     .map((s) => s.trim())
     .filter(Boolean);
 }

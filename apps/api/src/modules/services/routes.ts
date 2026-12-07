@@ -5,7 +5,7 @@ import type { AppContext } from "../../context.js";
 import { services, type ServiceRow } from "../../db/schema.js";
 import { AppError } from "../../lib/errors.js";
 import { parse, requireUuid } from "../../lib/validate.js";
-import { buildServiceImport, parseSheet, splitList } from "../excel/import.js";
+import { buildServiceImport, parseSheet, splitList, splitTags } from "../excel/import.js";
 import { readUploadedFile } from "../../lib/upload.js";
 
 export function toServiceDto(s: ServiceRow): ServiceDto {
@@ -82,7 +82,7 @@ export async function servicesRoutes(app: FastifyInstance, ctx: AppContext): Pro
         valueProps: splitList(f.value_props),
         proofPoints: splitList(f.proof_points),
         url: f.url?.trim() ?? "",
-        tags: splitList(f.tags).map((t) => t.toLowerCase()),
+        tags: splitTags(f.tags).map((t) => t.toLowerCase()),
         isActive: true,
         updatedAt: new Date(),
       };

@@ -245,11 +245,11 @@ export function JsonView({ value, collapsed = true, label = "Raw JSON" }: { valu
 
 export function KeyValue({ items }: { items: Array<[string, ReactNode]> }) {
   return (
-    <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 text-sm">
+    <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-6 gap-y-1.5 text-sm">
       {items.map(([k, v]) => (
         <div key={k} className="contents">
           <dt className="text-gray-500">{k}</dt>
-          <dd className="break-words font-medium text-gray-900">{v ?? "—"}</dd>
+          <dd className="min-w-0 font-medium text-gray-900 [overflow-wrap:anywhere]">{v ?? "—"}</dd>
         </div>
       ))}
     </dl>

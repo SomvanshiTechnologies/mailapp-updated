@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { ServiceSchema, type ServiceDto } from "@mailapp/shared";
+import { SERVICE_COLUMNS, ServiceSchema, type ServiceDto } from "@mailapp/shared";
 import type { AppContext } from "../../context.js";
 import { services, type ServiceRow } from "../../db/schema.js";
 import { AppError } from "../../lib/errors.js";
@@ -66,7 +66,7 @@ export async function servicesRoutes(app: FastifyInstance, ctx: AppContext): Pro
 
   app.post("/api/services/import", { preHandler: app.requireRole("operator") }, async (req) => {
     const file = await readUploadedFile(req, [".xlsx", ".csv"]);
-    const sheet = await parseSheet(file.buffer, file.filename);
+    const sheet = await parseSheet(file.buffer, file.filename, undefined, SERVICE_COLUMNS);
     const { rows, errors, missingRequired } = buildServiceImport(sheet);
     if (missingRequired.length) {
       throw AppError.badRequest(`Missing required columns: ${missingRequired.join(", ")}`, { headers: sheet.headers });

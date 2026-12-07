@@ -419,6 +419,8 @@ export async function previewSheet(sheet: ParsedSheet) {
   const imp = buildLeadImport(sheet);
   return {
     headers: sheet.headers,
+    sheetName: sheet.sheetName,
+    headerRow: sheet.headerRow,
     mapped: imp.headerMap,
     unmapped: imp.unmapped,
     missingRequired: imp.missingRequired,

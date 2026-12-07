@@ -5,7 +5,7 @@
  */
 export const LEAD_COLUMNS = {
   email: { required: true, aliases: ["email", "email address", "e-mail", "work email", "mail"] },
-  first_name: { required: false, aliases: ["first name", "firstname", "given name", "name"] },
+  first_name: { required: false, aliases: ["first name", "firstname", "given name", "name", "full name", "contact name", "contact person", "person"] },
   last_name: { required: false, aliases: ["last name", "lastname", "surname", "family name"] },
   company: { required: false, aliases: ["company", "company name", "organisation", "organization", "account"] },
   website: { required: false, aliases: ["website", "company website", "url", "domain", "site"] },
@@ -13,7 +13,7 @@ export const LEAD_COLUMNS = {
   linkedin_url: { required: false, aliases: ["linkedin", "linkedin url", "linkedin profile"] },
   industry: { required: false, aliases: ["industry", "sector", "vertical"] },
   location: { required: false, aliases: ["location", "city", "country", "region"] },
-  phone: { required: false, aliases: ["phone", "phone number", "mobile"] },
+  phone: { required: false, aliases: ["phone", "phone number", "mobile", "mobile number", "contact number", "number", "phone no", "mobile no", "telephone", "tel"] },
   notes: { required: false, aliases: ["notes", "comments", "context", "remarks"] },
 } as const;
 

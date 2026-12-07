@@ -8,6 +8,7 @@ import {
   LeadListQuerySchema,
   UpdateCampaignSchema,
   JOB_QUEUES,
+  LEAD_COLUMNS,
   type CampaignAccessDto,
   type CampaignAccessLevel,
 } from "@mailapp/shared";
@@ -90,7 +91,7 @@ export async function campaignsRoutes(app: FastifyInstance, ctx: AppContext): Pr
 
   app.post("/api/campaigns/preview", { preHandler: app.requireRole("operator") }, async (req) => {
     const file = await readUploadedFile(req, [".xlsx", ".csv"]);
-    const sheet = await parseSheet(file.buffer, file.filename);
+    const sheet = await parseSheet(file.buffer, file.filename, undefined, LEAD_COLUMNS);
     return previewSheet(sheet);
   });
 
@@ -105,7 +106,7 @@ export async function campaignsRoutes(app: FastifyInstance, ctx: AppContext): Pr
       }
     }
     const input = parse(CreateCampaignSchema, payloadRaw);
-    const sheet = await parseSheet(file.buffer, file.filename);
+    const sheet = await parseSheet(file.buffer, file.filename, undefined, LEAD_COLUMNS);
     const campaign = await createCampaignFromSheet(ctx, { input, sheet, file, userId: req.user!.sub });
     await ctx.audit.log({
       userId: req.user!.sub,

@@ -5,13 +5,16 @@ export interface PreviewResult {
   missingRequired: string[];
   sampleRows: Record<string, string>[];
   totalRows: number;
+  /** Worksheet and 1-based row the header was read from (rows above it are titles or notes). */
+  sheetName?: string;
+  headerRow?: number;
 }
 
 export function HeaderMappingPreview({ preview }: { preview: PreviewResult }) {
   return (
     <div className="space-y-4">
       <div className="text-sm text-gray-700">
-        <span className="font-medium">{preview.totalRows}</span> data rows detected · {preview.headers.length} columns
+        <span className="font-medium">{preview.totalRows}</span> data rows detected · {preview.headers.length} columns{preview.headerRow && preview.headerRow > 1 ? ` · header read from row ${preview.headerRow}${preview.sheetName ? ` of "${preview.sheetName}"` : ""}` : ""}
       </div>
       {preview.missingRequired.length > 0 && (
         <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">

@@ -86,6 +86,7 @@ export async function runQualifyJob(ctx: AppContext, job: QualifyJob): Promise<v
     const result = finaliseQualification(res.output, {
       persona,
       services,
+      lead: { jobTitle: lead.jobTitle, industry: lead.industry, company: lead.company },
       minFitScore: ctx.config.QUALIFICATION_MIN_FIT_SCORE,
       model: res.model,
     });

@@ -60,6 +60,8 @@ const EnvSchema = z.object({
   QUALIFICATION_ENABLED: bool.default("true"),
   /** A qualified lead whose best service scores below this goes to human review. */
   QUALIFICATION_MIN_FIT_SCORE: z.coerce.number().min(0).max(10).default(5),
+  /** The company the outreach is written on behalf of: introduced in every first email and checked by the quality evaluator. */
+  OUTREACH_COMPANY_NAME: z.string().min(1).default("Somvanshi Technologies"),
 
   AWS_REGION: z.string().default("us-east-1"),
   SES_MODE: z.enum(["ses", "mock"]).default("mock"),

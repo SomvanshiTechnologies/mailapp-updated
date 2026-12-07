@@ -12,6 +12,7 @@ import { queueBatchItem } from "../llm/batch/queue.js";
 import { attachCostToEmail } from "../llm/usage.js";
 import { failLead } from "./research.js";
 import { describeIssues, validateDraft } from "./validator.js";
+import { assessDraft, qualityFeedback } from "./quality.js";
 
 /** Attempts allowed per draft: the first try plus one validator-feedback retry. */
 export const MAX_DRAFT_ATTEMPTS = 2;
@@ -118,6 +119,8 @@ export async function applyDraftResult(
   const output = outcome.output;
   const validation = validateDraft(output.subject, output.bodyText, hardRules, { toEmail: lead.email });
 
+  const quality = assessDraft(prepared.input, output, ctx.config.OUTREACH_COMPANY_NAME);
+
   const llmMeta: Record<string, unknown> = {
     model: outcome.model,
     modelKey: prepared.plan.draft.modelKey,
@@ -133,9 +136,11 @@ export async function applyDraftResult(
     selfCheck: output.selfCheck,
     selectedServices: output.selectedServices,
     regenerationFeedback: outcome.feedback,
+    quality,
   };
 
-  const needsReview = campaign.approvalMode === "manual" || !validation.ok;
+  // A draft that still misses the outreach standard always waits for a person, even in auto-approval campaigns.
+  const needsReview = campaign.approvalMode === "manual" || !validation.ok || !quality.passed;
   const status = needsReview ? "pending_review" : "approved";
   const threaded = step.threaded && job.step > 1;
   const anchor = threaded ? previous.filter((p) => p.direction === "outbound").at(-1) : undefined;
@@ -254,10 +259,21 @@ export async function runDraftJob(ctx: AppContext, job: DraftJob): Promise<void>
         costMicroUsd: result.costMicroUsd ?? 0,
         feedback,
       };
-      if (validation.ok) break;
-      ctx.metrics.emit("drafts_rejected_by_validator");
-      feedback = validatorFeedback(validation);
-      log.info({ attempt, issues: validation.issues }, "draft failed validation");
+      // A draft must pass the mechanical validator and the outreach-standard evaluation before a person sees it.
+      const quality = assessDraft(prepared.input, result.output, ctx.config.OUTREACH_COMPANY_NAME);
+      if (validation.ok && quality.passed) break;
+      const parts: string[] = [];
+      if (!validation.ok) {
+        ctx.metrics.emit("drafts_rejected_by_validator");
+        parts.push(validatorFeedback(validation));
+        log.info({ attempt, issues: validation.issues }, "draft failed validation");
+      }
+      if (!quality.passed) {
+        ctx.metrics.emit("drafts_rejected_by_quality");
+        parts.push(qualityFeedback(quality));
+        log.info({ attempt, score: quality.score, issues: quality.issues.map((i) => i.code) }, "draft failed the outreach standard");
+      }
+      feedback = parts.join("\n\n");
     }
     if (!outcome) throw new Error("no draft produced");
     const { status } = await applyDraftResult(ctx, prepared, job, outcome);

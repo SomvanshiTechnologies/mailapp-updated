@@ -1409,3 +1409,18 @@ Option 4, pandoc (if installed): `pandoc docs/HANDOVER.md -o docs/HANDOVER.pdf -
 
 Keep this document next to the code and update the "Document version", "Date" and "Code baseline"
 fields whenever it changes.
+
+
+## Outreach standard and draft quality
+
+Every first email follows Somvanshi Technologies' eight-part standard (subject, opening, who we are, prospect-specific context, relevant value proposition, consultative positioning, one low-pressure CTA, signature). The standard lives in one place, `modules/pipeline/outreach-standard.ts`, and drives both the drafting prompt and the automated checks, so they cannot drift apart. It includes a reference email as the quality bar.
+
+`modules/pipeline/quality.ts` evaluates each draft before a person sees it: generic openers ("I noticed your website", "Many companies struggle with..."), a missing company introduction, claims about the prospect that the verified research does not support, asserted pain points, unverified figures and case studies, a service that is not tied to the prospect, more than one question, deadline or meeting-push wording, length, and an incomplete signature. Errors send the draft back to the model with specific feedback (same retry loop as the hard-rule validator). A draft that still has errors goes to human review even in auto-approval campaigns. The report (score, issues) is stored in `emails.llm_meta.quality` and shown in the review queue. `OUTREACH_COMPANY_NAME` (default "Somvanshi Technologies") is the company introduced in emails.
+
+## Service relevance guard
+
+Qualification no longer accepts a service just because the model scored it highly and cited some verified fact. `serviceRelevance()` in `modules/pipeline/qualification.ts` checks that the recommended service connects to the prospect: its identity (name, tags, target audience) and description are compared with the verified research and the contact's role and industry, with a matching role weighted most. A service with no connection becomes **human review with no service** (no email is drafted); a weak connection becomes human review with the service kept as a suggestion. The company's own name does not count. It is a heuristic safety net: the model still does the semantic matching.
+
+## Lead sheet import
+
+Sheets often start with a title or legend before the column headers. The lead and service imports now find the header row (the row in the first 30 rows of any worksheet with the most recognised columns) and report which row and sheet were used. A single "Name" column is split into first and last name so the greeting reads "Hi Priya,", and "Number" is recognised as the phone column.

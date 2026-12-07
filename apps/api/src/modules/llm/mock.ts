@@ -1,6 +1,7 @@
 import type { DraftOutput, Persona, QualificationOutput } from "@mailapp/shared";
 import type { DraftInput, LlmAdapter, LlmDeps, LlmResult, PreparedRequest, QualifyInput, ResearchInput } from "./provider.js";
 import { recordLlmCall } from "./usage.js";
+import { serviceRelevance } from "../pipeline/qualification.js";
 
 const RESEARCH_USAGE = { inputTokens: 1200, outputTokens: 400, cacheReadTokens: 0, cacheWriteTokens: 0 };
 const QUALIFY_USAGE = { inputTokens: 900, outputTokens: 250, cacheReadTokens: 0, cacheWriteTokens: 0 };
@@ -16,8 +17,15 @@ export function mockQualification(input: QualifyInput, flag: (f: string) => bool
   const evidence = input.persona.evidence ?? [];
   const verifiedRefs = evidence.flatMap((e, i) => (e.basis === "verified" ? [i + 1] : []));
   const inferredRefs = evidence.flatMap((e, i) => (e.basis === "verified" ? [] : [i + 1]));
-  const service = input.services[0];
-  let outcome: QualificationOutput["outcome"] = verifiedRefs.length ? "qualified" : "needs_research";
+  // Pick the most relevant service for this prospect, as a real model should, instead of always taking the first.
+  // "mock:first-service" restores the naive pick, to exercise the rule layer's relevance guard.
+  const ranked = input.services
+    .map((s) => ({ s, rel: serviceRelevance(s, input.persona, input.lead) }))
+    .sort((a, b) => (b.rel?.score ?? 0) - (a.rel?.score ?? 0));
+  const best = ranked[0];
+  const service = flag("first-service") ? input.services[0] : best && (best.rel?.score ?? 0) > 0 ? best.s : undefined;
+  const fit = flag("first-service") ? 8 : Math.min(9, 4 + (best?.rel?.score ?? 0));
+  let outcome: QualificationOutput["outcome"] = verifiedRefs.length ? (service ? "qualified" : "human_review") : "needs_research";
   if (flag("unqualified")) outcome = "unqualified";
   if (flag("human-review")) outcome = "human_review";
   const noService = !service || flag("no-service") || outcome === "unqualified";
@@ -35,11 +43,11 @@ export function mockQualification(input: QualifyInput, flag: (f: string) => bool
       : {
           serviceId: flag("bad-service") ? "00000000-0000-0000-0000-000000000000" : service.id,
           serviceName: flag("bad-service") ? "Made Up Service" : service.name,
-          fitScore: flag("low-fit") ? 2 : 8,
+          fitScore: flag("low-fit") ? 2 : fit,
           rationale: `${service.name} addresses the needs suggested by the evidence.`,
           evidenceRefs: refs,
         },
-    noServiceReason: noService ? (service ? "No service fits this lead." : "The campaign has no services.") : "",
+    noServiceReason: noService ? (service ? "No service fits this lead." : input.services.length ? "No service in the catalogue is supported by the evidence for this lead." : "The campaign has no services.") : "",
   };
 }
 const DRAFT_USAGE = { inputTokens: 1500, outputTokens: 300, cacheReadTokens: 1000, cacheWriteTokens: 0 };
@@ -131,6 +139,7 @@ export class MockLlmAdapter implements LlmAdapter {
     const out = mockDraft(input, {
       long: this.flag(input, "long-draft") && !input.regenerationFeedback,
       banned: this.flag(input, "banned") && !input.regenerationFeedback,
+      generic: (this.flag(input, "generic-draft") && !input.regenerationFeedback) || this.flag(input, "always-generic"),
     });
     const cost = await recordLlmCall(this.deps, {
       purpose: "draft",
@@ -208,29 +217,76 @@ export function mockPersona(input: ResearchInput): Persona {
   };
 }
 
-export function mockDraft(input: DraftInput, opts: { long?: boolean; banned?: boolean } = {}): DraftOutput {
+const TAIL_WORDS = new Set(["and", "or", "of", "the", "a", "an", "to", "for", "with", "across", "in", "on", "by", "that", "which", "at"]);
+
+/** Trim to at most maxWords, ending on a content word rather than a dangling connector. */
+const trimToWords = (text: string, maxWords: number): string => {
+  const words = text.trim().split(/\s+/);
+  let out = words.length > maxWords ? words.slice(0, maxWords) : words;
+  while (out.length > 1 && TAIL_WORDS.has(out[out.length - 1].toLowerCase().replace(/[^a-z]/g, ""))) out = out.slice(0, -1);
+  return out.join(" ").replace(/[,;:\s]+$/, "");
+};
+
+const firstSentence = (text: string, maxWords = 22): string => {
+  const clean = text.replace(/\([^)]*\)/g, "").replace(/\s{2,}/g, " ");
+  const sentence = (clean.split(/(?<=[.!?])\s/)[0] ?? clean).trim().replace(/[.!?]+$/, "");
+  return trimToWords(sentence, maxWords).replace(/^./, (c) => c.toLowerCase());
+};
+const listJoin = (items: string[]): string => (items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
+
+/**
+ * A deterministic draft that follows the outreach standard (subject, opening, who we are, evidenced context, one relevant
+ * service, consultative positioning, one low-pressure question). It pitches the recommended service, uses only verified
+ * research as fact, and never asserts a pain point. Flags: "long" and "banned" break the hard rules on the first attempt,
+ * "generic" produces the cliché-ridden email the standard rules out; a retry with feedback returns the compliant version.
+ */
+export function mockDraft(input: DraftInput, opts: { long?: boolean; banned?: boolean; generic?: boolean } = {}): DraftOutput {
   const first = input.lead.firstName ?? "there";
   const company = input.lead.company ?? "your team";
-  const service = input.services[0];
+  const role = input.lead.jobTitle ?? null;
+  const pitchedId = input.qualification?.service?.serviceId;
+  const service = input.services.find((s) => s.id === pitchedId) ?? input.services[0];
   const serviceName = service?.name ?? "our services";
+  const short = serviceName.replace(/^Somvanshi /, "");
   const isFollowUp = input.step.step > 1;
+  const verified = (input.persona.evidence ?? []).filter((e) => e.basis === "verified");
+  const valueProps = (service?.valueProps ?? []).slice(0, 3).map((v) => v.replace(/[.]+$/, ""));
+
   let body: string;
-  if (isFollowUp) {
-    body = `Hi ${first},\n\nFollowing up on my note about ${serviceName}. ${input.persona.painPoints[0] ? `Teams like ${company} often mention ${input.persona.painPoints[0]}, and that is exactly where we help.` : ""}\n\nWould a short call next week be useful? Happy to share a relevant example beforehand.`;
+  if (opts.generic) {
+    body = `Hi ${first},\n\nI came across ${company} and noticed your website. Many teams tell us that limited bandwidth slows them down.\n\nWe help with ${serviceName}. Would it make sense to compare notes?`;
+  } else if (isFollowUp) {
+    body = `Hi ${first},\n\nFollowing up on my note about ${short}. One more angle that may be relevant: ${valueProps[1] ?? valueProps[0] ?? "how it could fit your context"}.\n\nIf it would help, I can share a short example of how a team in your position might approach this, kept brief and specific to ${company} rather than a general pitch.\n\nWould a short conversation about ${company}'s priorities be useful?`;
   } else {
-    body = `Hi ${first},\n\nI came across ${company} and noticed ${input.persona.personalisationHooks[0] ?? "your work"}. ${input.persona.painPoints[0] ? `Many ${input.persona.industry} teams tell us that ${input.persona.painPoints[0]} slows them down.` : ""}\n\nWe help with ${serviceName}${service?.valueProps[0] ? `: ${service.valueProps[0]}` : ""}. If useful, I can share a two-minute overview of how a similar team approached it.\n\nWould it make sense to compare notes for fifteen minutes next week?`;
+    const quote = verified[0]?.excerpt ? trimToWords(verified[0].excerpt, 14) : "";
+    const context = quote
+      ? `${company} describes its work as "${quote}", which sits close to what we work on, so I wanted to reach you directly.`
+      : `Given your role${role ? ` as ${role}` : ""} at ${company}, I thought this might be relevant to your work, without assuming anything about your priorities.`;
+    const value = valueProps.length ? `${short} helps with ${listJoin(valueProps.map((v) => v.charAt(0).toLowerCase() + v.slice(1)))}.` : `${short} is built for teams in your position.`;
+    const who = service?.description ? `, where we build ${firstSentence(service.description)}` : "";
+    body = `Hi ${first},\n\nI hope you're doing well.\n\nI'm writing from Somvanshi Technologies${who}.\n\n${context}\n\n${value} I'd be glad to share a perspective on how this could be applied in your context.\n\nWould it be useful to compare notes on what this could look like for ${company}?`;
   }
   if (opts.long) body += "\n\n" + "This sentence is padding to exceed the word limit. ".repeat(60);
   if (opts.banned) body += "\n\nThis is a limited time offer, act now.";
+
+  const subjectTopic = `${short} for ${company}`;
+  const subject = opts.generic ? `${serviceName} for ${company}` : subjectTopic.split(/\s+/).length <= 6 ? subjectTopic : short;
   return {
     selectedServices: service
-      ? [{ serviceId: service.id, serviceName: service.name, fitScore: 7.5, rationale: "Best fit by description (mock)." }]
+      ? [{ serviceId: service.id, serviceName: service.name, fitScore: input.qualification?.service?.fitScore ?? 7.5, rationale: "Matches the recommended service (mock)." }]
       : [],
-    pitchAngle: `Connect ${company}'s ${input.persona.painPoints[0] ?? "priorities"} with ${serviceName}.`,
-    subject: isFollowUp ? `Re: ${serviceName} for ${company}` : `${serviceName} for ${company}`,
+    // Based on verified research or the contact's role, never on an assumed pain point.
+    pitchAngle: quote_(verified, company, short, role),
+    subject: isFollowUp ? `Re: ${subject}` : subject,
     bodyText: body,
-    callToAction: "15-minute call next week",
-    personalisationUsed: input.persona.personalisationHooks.slice(0, 1),
+    callToAction: "One open question inviting a conversation",
+    personalisationUsed: verified[0] ? [verified[0].claim] : [],
     selfCheck: { wordCount: body.split(/\s+/).length, followsTone: true, followsRules: true, concerns: [] },
   };
+}
+
+function quote_(verified: Array<{ claim: string }>, company: string, short: string, role: string | null): string {
+  return verified[0]
+    ? `Relate ${short} to ${company}'s work as the company describes it itself.`
+    : `Offer a role-relevant perspective on ${short}${role ? ` for a ${role}` : ""} without assuming priorities.`;
 }

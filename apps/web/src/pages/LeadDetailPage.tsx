@@ -183,8 +183,8 @@ export function LeadDetailPage() {
                   <p>{p.personRoleSummary}</p>
                 </div>
                 <PersonaList title="Personalisation hooks" items={p.personalisationHooks} />
-                <PersonaList title="Pain points" items={p.painPoints} />
-                <PersonaList title="Likely priorities" items={p.likelyPriorities} />
+                <PersonaList title="Assumed pain points (not evidenced)" items={p.painPoints} />
+                <PersonaList title="Likely priorities (inferred, unverified)" items={p.likelyPriorities} />
                 <PersonaList title="Recent signals" items={p.recentSignals} />
                 <PersonaList title="Offering" items={p.companyOffering} />
                 <EvidenceList evidence={p.evidence ?? []} />

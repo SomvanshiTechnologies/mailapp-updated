@@ -1,6 +1,7 @@
 import type { HardRules, Persona, ResearchMode } from "@mailapp/shared";
 import type { LeadRow, ServiceRow } from "../../db/schema.js";
 import type { DraftInput, InstructionBundle, QualifyInput, ResearchInput, WebsiteExtract } from "./provider.js";
+import { DEFAULT_COMPANY_NAME, outreachStandardPrompt } from "../pipeline/outreach-standard.js";
 
 export function leadBlock(lead: LeadRow): string {
   const lines = [
@@ -139,14 +140,16 @@ export function qualifyUserMessage(input: QualifyInput): string {
   ].join("\n\n");
 }
 
-export function draftSystemBlocks(instr: InstructionBundle, services: ServiceRow[], hardRules: HardRules): string[] {
+export function draftSystemBlocks(instr: InstructionBundle, services: ServiceRow[], hardRules: HardRules, companyName: string = DEFAULT_COMPANY_NAME): string[] {
   const blocks: string[] = [];
-  blocks.push(`You write first-touch and follow-up B2B outreach emails on behalf of our company. You are precise, human, and never salesy. You never fabricate facts about the recipient; you only use facts present in the persona or the lead record. You write plain text (no markdown, no bullet lists unless the format guide allows them).
+  blocks.push(`You write first-touch and follow-up B2B outreach emails on behalf of ${companyName}. You are precise, human and never salesy. You write plain text (no markdown, no bullet lists unless the format guide allows them).
 
 Output requirements:
-- Choose the 1-2 best-fit services from the catalogue and explain why.
-- Write a subject line and a body. The body must NOT include a greeting placeholder, a signature, or an unsubscribe line; those are appended automatically. Start with the greeting line itself (e.g. "Hi Priya,").
-- Respect the tone, format and rules documents below exactly. Hard limits are enforced by an automated validator; drafts that break them are sent back to you.`);
+- Pitch the ONE recommended service when the user message names one; otherwise choose the single best-fit service from the catalogue. If no service is genuinely supported by the evidence, return no service rather than forcing a match.
+- Write a subject line and a body. The body must NOT include a signature or an unsubscribe line; those are appended automatically. Start with the greeting line itself (e.g. "Hi Priya,").
+- pitchAngle: one or two sentences connecting the service to the prospect using verified evidence or their role. It must never rest on an assumed pain point.
+- Respect the tone, format and rules documents below. Hard limits are enforced by an automated validator, and the outreach standard by an automated quality check; drafts that fail either are sent back to you.`);
+  blocks.push(outreachStandardPrompt(companyName));
 
   blocks.push(`## Our company profile\n${instr.companyProfile || "(none provided)"}`);
   blocks.push(`## Service catalogue\n${services.map((s) => serviceBlock(s)).join("\n\n") || "(no services)"}`);
@@ -217,8 +220,8 @@ export function personaBlock(p: Persona): string {
     `Industry: ${p.industry}`,
     `Size signal: ${p.companySizeSignal}`,
     `Person role: ${p.personRoleSummary}`,
-    `Likely priorities: ${p.likelyPriorities.join("; ")}`,
-    `Pain points: ${p.painPoints.join("; ")}`,
+    `Likely priorities (inferred, unverified): ${p.likelyPriorities.join("; ")}`,
+    `Pain points (ASSUMED, unverified: never state them as fact and never build the pitch on them): ${p.painPoints.join("; ")}`,
     `Recent signals: ${p.recentSignals.join("; ") || "(none)"}`,
     `Personalisation hooks: ${p.personalisationHooks.join("; ") || "(none)"}`,
     ...evidenceLines(p),

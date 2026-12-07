@@ -26,6 +26,7 @@ export type MetricName =
   | "research_failures"
   | "drafts_created"
   | "drafts_rejected_by_validator"
+  | "drafts_rejected_by_quality"
   | "drafts_approved"
   | "drafts_rejected_by_reviewer"
   | "followups_scheduled"

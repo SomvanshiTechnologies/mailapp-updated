@@ -9,35 +9,39 @@ export const DEFAULT_INSTRUCTIONS = [
   {
     kind: "tone" as const,
     title: "Default tone",
-    content: `Warm, direct and specific. Write like a thoughtful peer, not a salesperson.
-- Lead with something true about them, not about us.
-- Short sentences. No hype words (revolutionary, game-changing, cutting-edge, synergy).
+    content: `Consultative, professional and confident. Write like a thoughtful enterprise sales representative, not like a template.
+- Plain words and short sentences. Say what we do and why it may matter to them.
+- No hype words (revolutionary, game-changing, cutting-edge, best-in-class, synergy, unlock).
 - No exclamation marks. No emojis.
-- One idea per paragraph.`,
+- Never assert a problem the prospect has unless the research shows it. Ask, or leave it out.`,
   },
   {
     kind: "format" as const,
     title: "Default format",
-    content: `- Greeting on its own line using the first name ("Hi Priya,").
-- 2-4 short paragraphs, 60-140 words in total.
-- Exactly one call to action, phrased as a low-effort question.
-- No bullet points, no bold, no links unless the rules allow one.
-- Do not include a signature; it is added automatically.`,
+    content: `- Subject: 2-6 words naming the topic, for example "IT service desk automation". No question marks, no hooks.
+- Greeting on its own line ("Hi Priya," or "Dear Priya,"), then a natural opening such as "I hope you're doing well."
+- Introduce the company and its relevant expertise in one sentence.
+- One paragraph of prospect-specific context, only from verified research; if the evidence is thin, a neutral and honest role-based line.
+- One relevant service as 2-4 capabilities, then an offer of a perspective tailored to their context. No claimed results.
+- Exactly one call to action, a simple low-pressure question. 70-130 words in total.
+- No bullet points, no bold, no links in the body. Do not include a signature; it is added automatically.`,
   },
   {
     kind: "rules" as const,
     title: "Default rules",
-    content: `- Never invent facts, numbers, customer names or quotes.
+    content: `- Never invent facts, numbers, customer names, case studies or quotes.
+- Never say "I noticed your website", "I came across your company" or "Many companies struggle with...".
 - Never mention pricing or discounts.
 - Never claim we have worked with the recipient's competitors unless a proof point says so explicitly.
 - Do not reference private or sensitive information about the person.
-- Follow-ups must add something new (a proof point, a different angle) rather than repeating the first email.`,
+- Follow-ups must add something new (a use case, a different angle) rather than repeating the first email.`,
   },
   {
     kind: "signature" as const,
     title: "Default signature",
-    content: `Best regards,
-Outreach Team`,
+    content: `Warm regards,
+Somvanshi Technologies
+https://somvanshitechnologies.com/`,
   },
 ];
 

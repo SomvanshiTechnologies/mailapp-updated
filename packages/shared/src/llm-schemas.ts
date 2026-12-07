@@ -147,7 +147,7 @@ export const DraftOutputSchema = z.object({
       }),
     )
     .describe("1-2 best-fit services, highest fit first."),
-  pitchAngle: z.string().describe("One or two sentences: the core angle connecting their situation to our service."),
+  pitchAngle: z.string().describe("One or two sentences: the core angle connecting the prospect to our service, based on verified evidence or their role. Never on an assumed pain point."),
   subject: z.string(),
   bodyText: z.string().describe("Plain-text email body. No subject line, no signature placeholders."),
   callToAction: z.string(),

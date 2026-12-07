@@ -24,6 +24,38 @@ export function ValidationIssues({ validation }: { validation: ValidationResult 
   );
 }
 
+interface QualityReport {
+  score: number;
+  passed: boolean;
+  issues: Array<{ code: string; severity: "error" | "warning"; message: string }>;
+}
+
+/** How well the draft meets the outreach standard, checked automatically before it reached the queue. */
+export function QualityIssues({ llmMeta }: { llmMeta: Record<string, unknown> | null | undefined }) {
+  const q = llmMeta?.quality as QualityReport | undefined;
+  if (!q || typeof q.score !== "number") return null;
+  const tone = !q.passed ? "bg-red-50 text-red-700 ring-red-200" : q.score >= 90 ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-amber-50 text-amber-800 ring-amber-200";
+  return (
+    <div className="space-y-1">
+      <span
+        className={"inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset " + tone}
+        title="Checked against the outreach standard: introduction, evidenced context, one relevant service, no invented claims, one low-pressure question."
+      >
+        Outreach quality {q.score}/100{q.passed ? "" : " · needs fixing"}
+      </span>
+      {q.issues.length > 0 && (
+        <ul className="space-y-0.5 text-xs">
+          {q.issues.map((i, idx) => (
+            <li key={idx} className={i.severity === "error" ? "text-red-700" : "text-amber-700"}>
+              <span className="font-medium">{i.severity === "error" ? "Fix" : "Consider"}</span> · {i.message}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function ReviewCard({ item, onChanged }: { item: ReviewItem; onChanged: () => void }) {
   const toast = useToast();
   const { canWrite } = useAuth();
@@ -107,7 +139,7 @@ function ReviewCard({ item, onChanged }: { item: ReviewItem; onChanged: () => vo
             )}
             {persona.painPoints.length > 0 && (
               <div>
-                <div className="font-semibold text-gray-600">Pain points</div>
+                <div className="font-semibold text-gray-600">Assumed pain points (not evidenced)</div>
                 <ul className="list-disc pl-4 text-gray-800">
                   {persona.painPoints.slice(0, 3).map((h, i) => (
                     <li key={i}>{h}</li>
@@ -149,6 +181,7 @@ function ReviewCard({ item, onChanged }: { item: ReviewItem; onChanged: () => vo
           <textarea className="input font-mono text-xs" rows={14} value={body} disabled={!canWrite} onChange={(e) => setBody(e.target.value)} />
         </div>
         <ValidationIssues validation={item.validation} />
+        <QualityIssues llmMeta={item.llmMeta} />
         {canWrite && (
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <button className="btn-primary" disabled={busy} onClick={() => approve.mutate()}>

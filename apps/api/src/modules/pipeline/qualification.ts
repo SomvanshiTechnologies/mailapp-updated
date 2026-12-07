@@ -214,7 +214,12 @@ export function finaliseQualification(output: QualificationOutput, opts: Finalis
       service = null;
     } else if (rel && rel.level === "weak") {
       outcome = "human_review";
-      adjustments.push(`Changed qualified → human review: the link between ${service.serviceName} and this prospect is weak (${rel.shared.join(", ")}) and needs a person to confirm.`);
+      const words = [full?.description, full?.targetAudience, ...(full?.tags ?? []), ...(full?.valueProps ?? []), opts.lead?.jobTitle, opts.lead?.industry, opts.persona.industry, ...verifiedEvidence(opts.persona).map((e) => e.claim)]
+        .join(" ")
+        .toLowerCase()
+        .split(/[^a-z0-9]+/);
+      const readable = rel.shared.map((stem) => words.find((w) => w.startsWith(stem)) ?? stem);
+      adjustments.push(`Changed qualified → human review: the link between ${service.serviceName} and this prospect is weak (only "${[...new Set(readable)].join('", "')}" in common) and needs a person to confirm.`);
     }
   }
   if (outcome === "unqualified" || outcome === "needs_research") service = null;

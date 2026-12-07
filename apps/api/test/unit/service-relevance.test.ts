@@ -105,7 +105,8 @@ describe("finaliseQualification applies the relevance guard", () => {
     const r = finaliseQualification(output(weak), { ...opts(), services: [...catalogue, weak] });
     expect(r.outcome).toBe("human_review");
     expect(r.service?.serviceName).toBe("Somvanshi Schemora");
-    expect(r.adjustments.join(" ")).toMatch(/weak/);
+    expect(r.adjustments.join(" ")).toMatch(/weak \(only "[a-z]{4,}"/);
+    expect(r.adjustments.join(" ")).not.toMatch(/\(only "[a-z]{1,5}"/); // whole words, not 5-letter stems
   });
 
   it("does not change an outcome that was not 'qualified' to begin with", () => {
